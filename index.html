@@ -29,7 +29,7 @@
         <ul class="rules-list">
           <li>Kupuj i sprzedawaj ziemię u sąsiednich miast-państw (17–26 buszli/akr)</li>
           <li>Karm ludność (20 buszli na osobę rocznie)</li>
-          <li>Siej ziarno (1 bushel obsiewa 2 akrów; 1 osoba = max 10 akrów)</li>
+          <li>Siej ziarno (1 bushel obsiewa 2 akrów; max 10 akrów na osobę) — zostaw ziarno na siew po wyżywieniu!</li>
           <li>Uważaj na zarazę, szczury i zmienne plony</li>
           <li>Jeśli &gt;45% ludności zginie z głodu w jednym roku — impeachment!</li>
         </ul>
@@ -66,6 +66,8 @@
         </div>
 
         <div id="decision-panel" class="card decision-card">
+          <p id="phase-progress" class="phase-progress"></p>
+          <p id="action-feedback" class="action-feedback" hidden></p>
           <h2 id="decision-title">Decyzja</h2>
           <p id="decision-hint" class="decision-hint"></p>
           <form id="decision-form">

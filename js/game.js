@@ -8,7 +8,10 @@
 const INT = Math.floor;
 const RND = () => Math.random();
 
-/** @typedef {'intro'|'report'|'buy'|'sell'|'feed'|'plant'|'ended'} GamePhase */
+/** Number of playable decision years (original BASIC: Z=1..10, then evaluation at Z=11) */
+export const TOTAL_YEARS = 10;
+
+/** @typedef {'intro'|'report'|'buy'|'sell'|'feed'|'plant'|'final_report'|'ended'} GamePhase */
 
 /**
  * @typedef {Object} GameState
@@ -110,7 +113,8 @@ export function beginYear(state) {
     planted: 0,
   });
 
-  if (state.z === 11) {
+  // Line 270: IF Z=11 THEN 860 — no more decisions after 10 years
+  if (state.z > TOTAL_YEARS) {
     state.phase = 'final_report';
     return;
   }
@@ -172,12 +176,17 @@ export function applyFeed(state, q) {
   state.phase = 'plant';
 }
 
+/** Max acres plantable: 10 per person (original BASIC: D must be <= 10*P) */
+export function getMaxPlantableAcres(state) {
+  return Math.min(state.a, 10 * state.p);
+}
+
 /** Validate plant acres input */
 export function validatePlant(state, d) {
   if (d < 0) return { valid: false, error: 'negative' };
   if (d > state.a) return { valid: false, error: 'acres' };
   if (INT(d / 2) > state.s) return { valid: false, error: 'grain' };
-  if (d >= 10 * state.p) return { valid: false, error: 'workers' };
+  if (d > 10 * state.p) return { valid: false, error: 'workers' };
   return { valid: true };
 }
 
@@ -186,10 +195,14 @@ export function endYear(state, d) {
   const fed = state._fedThisYear ?? 0;
   state.history[state.history.length - 1].planted = d;
 
+  const seedUsed = d > 0 ? INT(d / 2) : 0;
+
   // Line 510: deduct seed (1 bushel seeds 2 acres)
   if (d > 0) {
-    state.s -= INT(d / 2);
+    state.s -= seedUsed;
   }
+
+  const grainAfterSeed = state.s;
 
   // Lines 511-515: harvest
   let c = random1to5();
@@ -215,31 +228,46 @@ export function endYear(state, d) {
   const fedPeople = INT(fed / 20);
   state.q = INT(10 * (2 * RND() - 0.3));
 
+  const result = {
+    planted: d,
+    seedUsed,
+    grainAfterSeed,
+    harvest: state.h,
+    yieldPerAcre: state.y,
+    rats: state.e,
+    grainEnd: state.s,
+    immigrants: state.i,
+    fed,
+    starved: 0,
+    impeached: false,
+  };
+
   // Line 550: everyone fed?
   if (state.p < fedPeople) {
     state.d = 0;
     state.phase = 'report';
-    // Next year will be triggered by UI
-    return { starved: 0, impeached: false };
+    return result;
   }
 
   // Lines 551-555: starvation deaths
   const deaths = state.p - fedPeople;
   state.d = deaths;
+  result.starved = deaths;
 
   if (deaths > 0.45 * state.p) {
     state.phase = 'ended';
     state.ending = 'impeached';
     state.gameOver = true;
     state.p1 = 34;
-    return { starved: deaths, impeached: true };
+    result.impeached = true;
+    return result;
   }
 
   state.p1 = ((state.z - 1) * state.p1 + (deaths * 100) / state.p) / state.z;
   state.p = fedPeople;
   state.d1 += deaths;
 
-  return { starved: deaths, impeached: false };
+  return result;
 }
 
 /** Evaluate 10-year performance (lines 860-975) */

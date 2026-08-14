@@ -9,10 +9,12 @@ import {
   applyFeed,
   validatePlant,
   endYear,
+  getMaxPlantableAcres,
   stewardFired,
   getEndingMessage,
   getStewardFiredMessage,
   evaluateEnding,
+  TOTAL_YEARS,
 } from './game.js';
 
 let state = createInitialState();
@@ -39,7 +41,11 @@ function showScreen(name) {
 }
 
 function renderStats() {
-  $('#stat-year').textContent = state.z > 0 ? `${state.z} / 10` : '—';
+  if (state.phase === 'final_report' || state.gameOver) {
+    $('#stat-year').textContent = 'Koniec kadencji';
+  } else {
+    $('#stat-year').textContent = state.z > 0 ? `${state.z} / ${TOTAL_YEARS}` : '—';
+  }
   $('#stat-population').textContent = formatNum(state.p);
   $('#stat-grain').textContent = formatNum(state.s);
   $('#stat-acres').textContent = formatNum(state.a);
@@ -47,6 +53,28 @@ function renderStats() {
 
 function renderReport() {
   const record = state.history[state.history.length - 1];
+
+  if (state.phase === 'final_report') {
+    const lines = [
+      '<strong>Koniec 10-letniej kadencji</strong>',
+      'Minęło 10 lat twoich rządów nad Sumerią. Hammurabi składa ostatni raport:',
+      `W ostatnim roku ${record.starved} ludzi zmarło z głodu, a ${record.immigrants} przybyło do miasta.`,
+    ];
+    if (state.plagueThisYear) {
+      lines.push('<span class="event-bad">Straszliwa zaraza! Połowa ludności zginęła.</span>');
+    }
+    lines.push(
+      `Populacja: <strong>${formatNum(state.p)}</strong>`,
+      `Miasto posiada <strong>${formatNum(state.a)}</strong> akrów.`,
+      `Ostatni plon: <strong>${record.yieldPerAcre}</strong> buszli/akr.`,
+      `Szczury zjadły w ostatnim roku: <strong>${formatNum(record.ratsAte)}</strong> buszli.`,
+      `W spichlerzach: <strong>${formatNum(state.s)}</strong> buszli ziarna.`,
+      '<em>Za chwilę otrzymasz ocenę swojej kadencji.</em>',
+    );
+    $('#report-content').innerHTML = lines.map((l) => `<p>${l}</p>`).join('');
+    return;
+  }
+
   const lines = [
     `<strong>Rok ${state.z}</strong> — Hammurabi zwraca się do ciebie z raportem:`,
     `W tym roku ${record.starved} ludzi zmarło z głodu, a ${record.immigrants} przybyło do miasta.`,
@@ -59,12 +87,91 @@ function renderReport() {
   lines.push(
     `Populacja: <strong>${formatNum(state.p)}</strong>`,
     `Miasto posiada <strong>${formatNum(state.a)}</strong> akrów.`,
-    `Plon: <strong>${record.yieldPerAcre}</strong> buszli na akr.`,
-    `Szczury zjadły <strong>${formatNum(record.ratsAte)}</strong> buszli.`,
+    `Zeszłoroczny plon (wynik poprzedniego sezonu): <strong>${record.yieldPerAcre}</strong> buszli/akr.`,
+    `Szczury zjadły w zeszłym roku: <strong>${formatNum(record.ratsAte)}</strong> buszli.`,
     `W spichlerzach: <strong>${formatNum(state.s)}</strong> buszli ziarna.`,
   );
 
+  if (state.z === 1) {
+    lines.push('<em>To kondycja miasta, którą przejąłeś — nie prognoza Twojego plonu.</em>');
+  }
+  lines.push('<em>Po siewu wylosujesz plon na ten rok: losowo od 1 do 5 busheli/akr.</em>');
+
   $('#report-content').innerHTML = lines.map((l) => `<p>${l}</p>`).join('');
+}
+
+const PHASE_LABELS = {
+  buy: { step: 1, total: 3, label: 'Kupno ziemi' },
+  sell: { step: 1, total: 3, label: 'Sprzedaż ziemi' },
+  feed: { step: 2, total: 3, label: 'Wyżywienie ludności' },
+  plant: { step: 3, total: 3, label: 'Siew' },
+};
+
+function showActionFeedback(message, isError = false) {
+  const el = $('#action-feedback');
+  el.textContent = message;
+  el.hidden = false;
+  el.classList.toggle('is-error', isError);
+}
+
+function clearActionFeedback() {
+  const el = $('#action-feedback');
+  el.hidden = true;
+  el.classList.remove('is-error');
+}
+
+function pulseDecisionPanel() {
+  const panel = $('#decision-panel');
+  panel.classList.remove('is-updated');
+  void panel.offsetWidth;
+  panel.classList.add('is-updated');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function renderPhaseProgress() {
+  const info = PHASE_LABELS[state.phase];
+  const el = $('#phase-progress');
+  if (!info) {
+    el.textContent = '';
+    return;
+  }
+  el.textContent = `Krok ${info.step} z ${info.total} — ${info.label}`;
+}
+
+function describeDecisionResult(phase, value) {
+  switch (phase) {
+    case 'buy':
+      if (value === 0) return 'Nie kupiono ziemi. Teraz możesz sprzedać akry albo przejść dalej (0 akrów).';
+      return `Kupiono ${formatNum(value)} akrów za ${formatNum(state.landPrice * value)} buszli.`;
+    case 'sell':
+      if (value === 0) return 'Nie sprzedano ziemi.';
+      return `Sprzedano ${formatNum(value)} akrów za ${formatNum(state.landPrice * value)} buszli.`;
+    case 'feed':
+      return `Przeznaczono ${formatNum(value)} buszli na wyżywienie (${formatNum(Math.floor(value / 20))} osób może jeść do syta).`;
+    case 'plant':
+      return `Obsiano ${formatNum(value)} akrów (koszt: ${formatNum(Math.floor(value / 2))} buszli).`;
+    default:
+      return '';
+  }
+}
+
+function advanceAfterDecision(previousPhase, value) {
+  const summary = describeDecisionResult(previousPhase, value);
+  const next = PHASE_LABELS[state.phase];
+
+  renderStats();
+  renderPhaseProgress();
+  renderDecision();
+  renderHistory();
+  safeUpdateChart();
+
+  if (next) {
+    showActionFeedback(`${summary} Następny krok: ${next.label.toLowerCase()}.`);
+  } else {
+    showActionFeedback(summary);
+  }
+
+  pulseDecisionPanel();
 }
 
 function renderDecision() {
@@ -76,10 +183,16 @@ function renderDecision() {
   const buySellToggle = $('#buysell-toggle');
   const finalBtn = $('#btn-final-eval');
 
+  if (state.phase === 'final_report' || state.z > TOTAL_YEARS || state.gameOver) {
+    panel.hidden = true;
+    return;
+  }
+
   input.value = '';
   $('#decision-error').hidden = true;
   form.hidden = false;
   if (finalBtn) finalBtn.hidden = true;
+  input.removeAttribute('max');
 
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -102,15 +215,17 @@ function renderDecision() {
     case 'feed':
       buySellToggle.hidden = true;
       title.textContent = 'Wyżywienie ludności';
-      hint.textContent = `Każda osoba potrzebuje 20 buszli rocznie. Masz ${formatNum(state.s)} buszli i ${formatNum(state.p)} poddanych (potrzeba ${formatNum(state.p * 20)} buszli).`;
+      hint.textContent = `Każda osoba potrzebuje 20 buszli rocznie. Masz ${formatNum(state.s)} buszli i ${formatNum(state.p)} poddanych (potrzeba ${formatNum(state.p * 20)} buszli). Zostaw też ziarno na siew!`;
       input.min = '0';
       break;
-    case 'plant':
+    case 'plant': {
       buySellToggle.hidden = true;
       title.textContent = 'Siew';
-      hint.textContent = `1 bushel ziarna obsiewa 2 akrów. Każda osoba ogarnia 10 akrów. Masz ${formatNum(state.a)} akrów, ${formatNum(state.s)} buszli i ${formatNum(state.p)} robotników (max ${formatNum(state.p * 10)} akrów).`;
+      const maxPlant = getMaxPlantableAcres(state);
+      hint.textContent = `1 bushel obsiewa 2 akrów. Masz ${formatNum(state.a)} akrów, ${formatNum(state.s)} buszli i ${formatNum(state.p)} robotników (max ${formatNum(maxPlant)} akrów). Plon wylosujesz: 1–5 busheli/akr (nie to, co w raporcie!). Koszt siewu = połowa akrów w bushelach.`;
       input.min = '0';
       break;
+    }
     default:
       panel.hidden = true;
       return;
@@ -124,10 +239,15 @@ function showError(msg) {
   const el = $('#decision-error');
   el.textContent = msg;
   el.hidden = false;
+  showActionFeedback(msg, true);
+  pulseDecisionPanel();
 }
 
 function handleDecision(value) {
+  if (state.phase === 'final_report' || state.z > TOTAL_YEARS || state.gameOver) return;
+
   if (isNaN(value)) value = 0;
+  const previousPhase = state.phase;
 
   switch (state.phase) {
     case 'buy': {
@@ -161,12 +281,16 @@ function handleDecision(value) {
       break;
     }
     case 'plant': {
+      if (value === 0) {
+        showError('Nie obsiano żadnych pól — nie będzie plonu! Wpisz liczbę akrów (np. ' + formatNum(getMaxPlantableAcres(state)) + ').');
+        return;
+      }
       const v = validatePlant(state, value);
       if (!v.valid) {
         if (v.error === 'negative') return stewardEnd();
         if (v.error === 'acres') return showError(`Hammurabi: Zastanów się jeszcze raz. Posiadasz tylko ${formatNum(state.a)} akrów.`);
-        if (v.error === 'grain') return showError(`Hammurabi: Zastanów się jeszcze raz. Masz tylko ${formatNum(state.s)} buszli ziarna.`);
-        if (v.error === 'workers') return showError(`Masz tylko ${formatNum(state.p)} ludzi do pracy w polu!`);
+        if (v.error === 'grain') return showError(`Hammurabi: Zastanów się jeszcze raz. Masz tylko ${formatNum(state.s)} buszli ziarna (siew ${value} akrów wymaga ${formatNum(Math.floor(value / 2))} buszli).`);
+        if (v.error === 'workers') return showError(`Masz tylko ${formatNum(state.p)} ludzi — max ${formatNum(getMaxPlantableAcres(state))} akrów do obsiania!`);
         return;
       }
       finishYear(value);
@@ -174,10 +298,37 @@ function handleDecision(value) {
     }
   }
 
-  renderStats();
-  renderDecision();
-  renderHistory();
-  updateChart();
+  $('#decision-error').hidden = true;
+  advanceAfterDecision(previousPhase, value);
+}
+
+function formatYearEndSummary(result) {
+  const lines = [];
+  if (result.planted === 0) {
+    lines.push('<span class="event-bad">Nie obsiano żadnych pól — brak plonu!</span>');
+  } else {
+    lines.push(`Obsiano <strong>${formatNum(result.planted)}</strong> akrów (koszt siewu: <strong>${formatNum(result.seedUsed)}</strong> buszli).`);
+    lines.push(`Przed żniwami w spichlerzu: <strong>${formatNum(result.grainAfterSeed)}</strong> buszli.`);
+    lines.push(`Wylosowano plon: <strong>${result.yieldPerAcre}</strong> busheli/akr (losowo 1–5).`);
+    lines.push(`Zebrano: ${result.yieldPerAcre} × ${formatNum(result.planted)} = <strong>${formatNum(result.harvest)}</strong> busheli.`);
+    if (result.rats > 0) {
+      lines.push(`Szczury zjadły <strong>${formatNum(result.rats)}</strong> buszli ze spichlerza (przed dodaniem plonu).`);
+    }
+    lines.push(`Rachunek: ${formatNum(result.grainAfterSeed)} − ${formatNum(result.rats)} + ${formatNum(result.harvest)} = <strong>${formatNum(result.grainEnd)}</strong> busheli.`);
+  }
+  if (result.rats > 0 && result.planted === 0) {
+    lines.push(`Szczury zjadły <strong>${formatNum(result.rats)}</strong> buszli ze spichlerza.`);
+  }
+  if (result.starved > 0) {
+    lines.push(`<span class="event-bad">${result.starved} osób zmarło z głodu.</span>`);
+  }
+  lines.push(`<strong>W spichlerzu na koniec roku: ${formatNum(result.grainEnd)} buszli.</strong>`);
+  if (state.z >= TOTAL_YEARS) {
+    lines.push('<strong>To był ostatni rok twojej kadencji.</strong> Za chwilę otrzymasz ocenę swoich rządów.');
+  } else {
+    lines.push(`Przybędzie <strong>${formatNum(result.immigrants)}</strong> imigrantów. W następnym roku ${formatNum(state.p + result.immigrants)} ludzi będzie potrzebowało ok. <strong>${formatNum((state.p + result.immigrants) * 20)}</strong> buszli na jedzenie.`);
+  }
+  return lines.map((l) => `<p>${l}</p>`).join('');
 }
 
 function finishYear(planted) {
@@ -185,38 +336,32 @@ function finishYear(planted) {
 
   // Update history with end-of-year data
   const record = state.history[state.history.length - 1];
-  record.yieldPerAcre = state.y;
-  record.ratsAte = state.e;
-  record.grain = state.s;
+  record.yieldPerAcre = result.yieldPerAcre;
+  record.ratsAte = result.rats;
+  record.grain = result.grainEnd;
   record.population = state.p;
+  record.acres = state.a;
 
   renderStats();
   renderHistory();
-  updateChart();
+  safeUpdateChart();
 
   if (state.gameOver) {
     showEnding();
     return;
   }
 
-  // Brief year-end summary
-  const summary = [];
-  if (result.starved > 0) summary.push(`${result.starved} osób zmarło z głodu.`);
-  summary.push(`Plon: ${state.y} buszli/akr. Szczury: ${formatNum(state.e)} buszli.`);
-  summary.push(`Przybędzie ${state.i} imigrantów w przyszłym roku.`);
-
-  $('#report-content').innerHTML = `<p><strong>Koniec roku ${state.z}</strong></p>` +
-    summary.map((s) => `<p>${s}</p>`).join('');
+  $('#report-content').innerHTML = `<p><strong>Koniec roku ${state.z} — podsumowanie żniw</strong></p>` +
+    formatYearEndSummary(result);
 
   $('#decision-panel').hidden = true;
+  showActionFeedback(`Koniec roku ${state.z}: zebrano ${formatNum(result.harvest)} buszli. W spichlerzu zostało ${formatNum(result.grainEnd)} buszli.`);
 
   setTimeout(() => {
     beginYear(state);
-    if (state.phase === 'final_report') {
-      renderStats();
-      renderReport();
-      $('#decision-panel').hidden = true;
-      showFinalReportButton();
+    if (state.phase === 'final_report' || state.z > TOTAL_YEARS) {
+      if (state.phase !== 'final_report') state.phase = 'final_report';
+      showCadenceEndingFlow();
     } else if (state.gameOver) {
       showEnding();
     } else {
@@ -224,34 +369,28 @@ function finishYear(planted) {
       renderReport();
       renderDecision();
       renderHistory();
-      updateChart();
+      safeUpdateChart();
+      const foodNeed = state.p * 20;
+      showActionFeedback(`Rok ${state.z}: masz ${formatNum(state.s)} buszli. ${formatNum(state.p)} ludzi potrzebuje ${formatNum(foodNeed)} buszli na jedzenie — zostaw też ziarno na siew!`);
     }
-  }, 1200);
+  }, 2500);
 }
 
-function showFinalReportButton() {
-  const panel = $('#decision-panel');
-  panel.hidden = false;
-  $('#decision-title').textContent = 'Koniec kadencji';
-  $('#decision-hint').textContent = 'Minęło 10 lat twoich rządów. Czas na ocenę władcy.';
-  $('#decision-form').hidden = true;
-  $('#buysell-toggle').hidden = true;
-  $('#decision-error').hidden = true;
+function showCadenceEndingFlow() {
+  renderStats();
+  renderReport();
+  renderHistory();
+  safeUpdateChart();
+  $('#decision-panel').hidden = true;
+  $('#phase-progress').textContent = '';
+  showActionFeedback('Minęło 10 lat twoich rządów. Przygotowuję ocenę kadencji...');
 
-  let btn = $('#btn-final-eval');
-  if (!btn) {
-    btn = document.createElement('button');
-    btn.id = 'btn-final-eval';
-    btn.className = 'btn btn-primary';
-    btn.textContent = 'Zobacz ocenę kadencji';
-    btn.addEventListener('click', () => {
-      state.ending = evaluateEnding(state);
-      state.gameOver = true;
-      showEnding();
-    });
-    panel.appendChild(btn);
-  }
-  btn.hidden = false;
+  setTimeout(() => {
+    state.ending = evaluateEnding(state);
+    state.gameOver = true;
+    state.phase = 'ended';
+    showEnding();
+  }, 3000);
 }
 
 function stewardEnd() {
@@ -285,6 +424,14 @@ function renderHistory() {
     </tr>`,
     )
     .join('');
+}
+
+function safeUpdateChart() {
+  try {
+    updateChart();
+  } catch (err) {
+    console.warn('Wykres historii niedostępny:', err);
+  }
 }
 
 function updateChart() {
@@ -358,16 +505,18 @@ function updateChart() {
 function startGame() {
   state = createInitialState();
   showScreen('game');
+  clearActionFeedback();
   beginYear(state);
   renderStats();
   renderReport();
-  if (state.phase === 'final_report') {
-    showFinalReportButton();
+  if (state.phase === 'final_report' || state.z > TOTAL_YEARS) {
+    showCadenceEndingFlow();
   } else {
     renderDecision();
+    showActionFeedback('Rok się rozpoczął. Najpierw zdecyduj o kupnie lub sprzedaży ziemi.');
   }
   renderHistory();
-  updateChart();
+  safeUpdateChart();
 }
 
 // Event listeners
@@ -377,11 +526,11 @@ $('#btn-restart').addEventListener('click', () => {
 });
 
 $('#btn-skip-buy').addEventListener('click', () => {
-  if (state.phase === 'buy') handleDecision(0);
+  if (state.phase === 'buy' && state.z <= TOTAL_YEARS) handleDecision(0);
 });
 
 $('#btn-go-sell').addEventListener('click', () => {
-  if (state.phase === 'buy') {
+  if (state.phase === 'buy' && state.z <= TOTAL_YEARS) {
     state.phase = 'sell';
     renderDecision();
   }

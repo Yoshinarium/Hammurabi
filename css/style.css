@@ -190,6 +190,42 @@ body {
   letter-spacing: 0.05em;
 }
 
+.phase-progress {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.action-feedback {
+  background: rgba(201, 162, 39, 0.12);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.action-feedback.is-error {
+  background: rgba(160, 64, 64, 0.15);
+  border-color: rgba(224, 112, 112, 0.35);
+  color: #e07070;
+}
+
+.decision-card.is-updated {
+  animation: panelPulse 0.55s ease;
+}
+
+@keyframes panelPulse {
+  0% { box-shadow: var(--shadow); }
+  40% { box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.45), var(--shadow); }
+  100% { box-shadow: var(--shadow); }
+}
+
 .report-content p {
   margin-bottom: 0.6rem;
 }
