@@ -1,38 +1,50 @@
-import {
-  createInitialState,
-  beginYear,
-  validateBuy,
-  applyBuy,
-  validateSell,
-  applySell,
-  validateFeed,
-  applyFeed,
-  validatePlant,
-  endYear,
-  getMaxPlantableAcres,
-  stewardFired,
-  getEndingMessage,
-  getStewardFiredMessage,
-  evaluateEnding,
-  TOTAL_YEARS,
-} from './game.js';
+(function () {
+  'use strict';
 
-let state = createInitialState();
-let chart = null;
+  if (!window.HammurabiGame) {
+    document.addEventListener('DOMContentLoaded', function () {
+      window.showHammurabiLoadError?.(
+        'Nie załadowano pliku js/game.js. Otwórz index.html z folderu hammurabi (plik js/game.js musi być obok).',
+      );
+    });
+    return;
+  }
 
-const INT = Math.floor;
-const $ = (sel) => document.querySelector(sel);
+  const {
+    createInitialState,
+    beginYear,
+    validateBuy,
+    applyBuy,
+    validateSell,
+    applySell,
+    validateFeed,
+    applyFeed,
+    validatePlant,
+    endYear,
+    getMaxPlantableAcres,
+    stewardFired,
+    getEndingMessage,
+    getStewardFiredMessage,
+    evaluateEnding,
+    TOTAL_YEARS,
+  } = window.HammurabiGame;
 
-function formatNum(n) {
-  return INT(Math.round(n)).toLocaleString('pl-PL');
-}
+  let state = createInitialState();
+  let chart = null;
 
-// DOM refs
-const screens = {
-  intro: $('#screen-intro'),
-  game: $('#screen-game'),
-  end: $('#screen-end'),
-};
+  const INT = Math.floor;
+  const $ = (sel) => document.querySelector(sel);
+
+  function formatNum(n) {
+    return INT(Math.round(n)).toLocaleString('pl-PL');
+  }
+
+  // DOM refs
+  const screens = {
+    intro: $('#screen-intro'),
+    game: $('#screen-game'),
+    end: $('#screen-end'),
+  };
 
 function showScreen(name) {
   Object.entries(screens).forEach(([key, el]) => {
@@ -519,19 +531,35 @@ function startGame() {
   safeUpdateChart();
 }
 
-// Event listeners
-$('#btn-start').addEventListener('click', startGame);
-$('#btn-restart').addEventListener('click', () => {
-  showScreen('intro');
-});
+  function attachListeners() {
+    const btnStart = document.getElementById('btn-start');
+    if (!btnStart) {
+      window.showHammurabiLoadError?.('Nie znaleziono przycisku startu gry.');
+      return;
+    }
 
-$('#btn-skip-buy').addEventListener('click', () => {
-  if (state.phase === 'buy' && state.z <= TOTAL_YEARS) handleDecision(0);
-});
+    btnStart.addEventListener('click', startGame);
+    window.__hammurabiStart = startGame;
 
-$('#btn-go-sell').addEventListener('click', () => {
-  if (state.phase === 'buy' && state.z <= TOTAL_YEARS) {
-    state.phase = 'sell';
-    renderDecision();
+    document.getElementById('btn-restart')?.addEventListener('click', () => {
+      showScreen('intro');
+    });
+
+    document.getElementById('btn-skip-buy')?.addEventListener('click', () => {
+      if (state.phase === 'buy' && state.z <= TOTAL_YEARS) handleDecision(0);
+    });
+
+    document.getElementById('btn-go-sell')?.addEventListener('click', () => {
+      if (state.phase === 'buy' && state.z <= TOTAL_YEARS) {
+        state.phase = 'sell';
+        renderDecision();
+      }
+    });
   }
-});
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attachListeners);
+  } else {
+    attachListeners();
+  }
+})();

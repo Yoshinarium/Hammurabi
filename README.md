@@ -4,7 +4,9 @@ Klon klasycznej gry tekstowej **Hammurabi** (David Ahl, *BASIC Computer Games*, 
 
 ## Uruchomienie
 
-Gra wymaga lokalnego serwera HTTP (moduły ES6):
+Możesz **otworzyć `index.html` bezpośrednio** w przeglądarce (dwuklik pliku).
+
+Alternatywnie — lokalny serwer HTTP (np. przy pracy nad kodem):
 
 ```bash
 npx serve .

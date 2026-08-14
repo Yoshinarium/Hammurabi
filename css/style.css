@@ -74,6 +74,16 @@ body {
   box-shadow: var(--shadow);
 }
 
+.load-error {
+  color: #ffb4b4;
+  background: rgba(160, 64, 64, 0.15);
+  border: 1px solid rgba(160, 64, 64, 0.4);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.95rem;
+}
+
 .intro-card {
   max-width: 640px;
   margin: 0 auto;

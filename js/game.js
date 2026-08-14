@@ -9,7 +9,7 @@ const INT = Math.floor;
 const RND = () => Math.random();
 
 /** Number of playable decision years (original BASIC: Z=1..10, then evaluation at Z=11) */
-export const TOTAL_YEARS = 10;
+const TOTAL_YEARS = 10;
 
 /** @typedef {'intro'|'report'|'buy'|'sell'|'feed'|'plant'|'final_report'|'ended'} GamePhase */
 
@@ -57,7 +57,7 @@ function random1to5() {
 }
 
 /** Create initial game state matching lines 95-110 of original BASIC */
-export function createInitialState() {
+function createInitialState() {
   const h = 3000;
   const s = 2800;
   return {
@@ -83,7 +83,7 @@ export function createInitialState() {
 }
 
 /** Start year — advance to report phase */
-export function beginYear(state) {
+function beginYear(state) {
   state.z += 1;
   state.phase = 'report';
   state.plagueThisYear = false;
@@ -130,14 +130,14 @@ export function beginYear(state) {
 }
 
 /** Validate buy acres input */
-export function validateBuy(state, q) {
+function validateBuy(state, q) {
   if (q < 0) return { valid: false, error: 'negative' };
   if (state.landPrice * q > state.s) return { valid: false, error: 'grain' };
   return { valid: true };
 }
 
 /** Apply land purchase */
-export function applyBuy(state, q) {
+function applyBuy(state, q) {
   if (q === 0) {
     state.phase = 'sell';
     return;
@@ -148,28 +148,28 @@ export function applyBuy(state, q) {
 }
 
 /** Validate sell acres input */
-export function validateSell(state, q) {
+function validateSell(state, q) {
   if (q < 0) return { valid: false, error: 'negative' };
   if (q >= state.a) return { valid: false, error: 'acres' };
   return { valid: true };
 }
 
 /** Apply land sale */
-export function applySell(state, q) {
+function applySell(state, q) {
   state.a -= q;
   state.s += state.landPrice * q;
   state.phase = 'feed';
 }
 
 /** Validate feed grain input */
-export function validateFeed(state, q) {
+function validateFeed(state, q) {
   if (q < 0) return { valid: false, error: 'negative' };
   if (q > state.s) return { valid: false, error: 'grain' };
   return { valid: true };
 }
 
 /** Apply feeding — stores Q for end-of-year calc */
-export function applyFeed(state, q) {
+function applyFeed(state, q) {
   state.s -= q;
   state._fedThisYear = q;
   state.history[state.history.length - 1].fed = q;
@@ -177,12 +177,12 @@ export function applyFeed(state, q) {
 }
 
 /** Max acres plantable: 10 per person (original BASIC: D must be <= 10*P) */
-export function getMaxPlantableAcres(state) {
+function getMaxPlantableAcres(state) {
   return Math.min(state.a, 10 * state.p);
 }
 
 /** Validate plant acres input */
-export function validatePlant(state, d) {
+function validatePlant(state, d) {
   if (d < 0) return { valid: false, error: 'negative' };
   if (d > state.a) return { valid: false, error: 'acres' };
   if (INT(d / 2) > state.s) return { valid: false, error: 'grain' };
@@ -191,7 +191,7 @@ export function validatePlant(state, d) {
 }
 
 /** End-of-year simulation after planting decision (lines 510-555) */
-export function endYear(state, d) {
+function endYear(state, d) {
   const fed = state._fedThisYear ?? 0;
   state.history[state.history.length - 1].planted = d;
 
@@ -271,7 +271,7 @@ export function endYear(state, d) {
 }
 
 /** Evaluate 10-year performance (lines 860-975) */
-export function evaluateEnding(state) {
+function evaluateEnding(state) {
   const l = state.a / state.p;
 
   if (state.p1 > 33 || l < 7) return 'fink';
@@ -281,7 +281,7 @@ export function evaluateEnding(state) {
 }
 
 /** Polish ending messages */
-export function getEndingMessage(ending, state) {
+function getEndingMessage(ending, state) {
   const l = (state.a / state.p).toFixed(1);
   const assassins = INT(state.p * 0.8 * RND());
 
@@ -324,16 +324,35 @@ export function getEndingMessage(ending, state) {
 }
 
 /** Negative input — steward fired (line 850) */
-export function stewardFired(state) {
+function stewardFired(state) {
   state.phase = 'ended';
   state.ending = 'steward';
   state.gameOver = true;
 }
 
-export function getStewardFiredMessage() {
+function getStewardFiredMessage() {
   return {
     title: 'Nowy zarządca',
     body: 'Hammurabi: Nie mogę spełnić twojego życzenia.\nZnajdź sobie innego zarządcę!',
     tone: 'bad',
   };
 }
+
+window.HammurabiGame = {
+  TOTAL_YEARS,
+  createInitialState,
+  beginYear,
+  validateBuy,
+  applyBuy,
+  validateSell,
+  applySell,
+  validateFeed,
+  applyFeed,
+  validatePlant,
+  endYear,
+  getMaxPlantableAcres,
+  stewardFired,
+  getEndingMessage,
+  getStewardFiredMessage,
+  evaluateEnding,
+};
