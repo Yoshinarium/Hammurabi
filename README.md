@@ -7,13 +7,32 @@ Klon klasycznej gry tekstowej **Hammurabi** (David Ahl, *BASIC Computer Games*, 
 Gra wymaga lokalnego serwera HTTP (moduły ES6):
 
 ```bash
-cd hammurabi
 npx serve .
 ```
 
 Następnie otwórz w przeglądarce adres podany przez serwer (np. `http://localhost:3000`).
 
 Alternatywnie: otwórz folder w VS Code / Cursor i użyj rozszerzenia **Live Server**.
+
+## Repozytorium
+
+Ten projekt jest **osobnym repozytorium git**, niezależnym od „Leśna Przygoda”.
+
+### Publikacja na GitHub
+
+1. Utwórz nowe repozytorium na [github.com/new](https://github.com/new) (np. `Hammurabi`, bez README).
+2. W terminalu:
+
+```bash
+cd hammurabi
+git remote add origin https://github.com/TWOJ-LOGIN/Hammurabi.git
+git push -u origin main
+```
+
+### GitHub Pages (opcjonalnie)
+
+W ustawieniach repozytorium: **Settings → Pages → Source: Deploy from branch → main / root**.
+Gra będzie dostępna pod adresem `https://TWOJ-LOGIN.github.io/Hammurabi/`.
 
 ## Zasady (jak w oryginale)
 
