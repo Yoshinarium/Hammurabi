@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hammurabi — Zarządzaj Starożytną Sumerią</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>Hammurabi</h1>
+      <p class="subtitle">Zarządzaj Starożytną Sumerią przez 10 lat</p>
+    </header>
+
+    <!-- Intro -->
+    <section id="screen-intro" class="screen">
+      <div class="card intro-card">
+        <h2>Witaj, władco Babilonu</h2>
+        <p>
+          W tej grze kierujesz administratorem Sumerii — Hammurabim — i decydujesz o losie miasta.
+          Miasto zaczyna z <strong>1000 akrów</strong>, <strong>95 ludźmi</strong> i
+          <strong>2800 buszlami</strong> ziarna w spichlerzu.
+        </p>
+        <ul class="rules-list">
+          <li>Kupuj i sprzedawaj ziemię u sąsiednich miast-państw (17–26 buszli/akr)</li>
+          <li>Karm ludność (20 buszli na osobę rocznie)</li>
+          <li>Siej ziarno (1 bushel obsiewa 2 akrów; 1 osoba = max 10 akrów)</li>
+          <li>Uważaj na zarazę, szczury i zmienne plony</li>
+          <li>Jeśli &gt;45% ludności zginie z głodu w jednym roku — impeachment!</li>
+        </ul>
+        <p class="intro-note">Wierna adaptacja klasycznej gry Davida Ahla z <em>BASIC Computer Games</em> (1978).</p>
+        <button id="btn-start" class="btn btn-primary">Rozpocznij kadencję</button>
+      </div>
+    </section>
+
+    <!-- Game -->
+    <section id="screen-game" class="screen" hidden>
+      <div class="stats-bar">
+        <div class="stat">
+          <span class="stat-label">Rok</span>
+          <span id="stat-year" class="stat-value">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Populacja</span>
+          <span id="stat-population" class="stat-value">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Ziarno</span>
+          <span id="stat-grain" class="stat-value">—</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Akry</span>
+          <span id="stat-acres" class="stat-value">—</span>
+        </div>
+      </div>
+
+      <div class="game-grid">
+        <div class="card report-card">
+          <h2>Raport roczny</h2>
+          <div id="report-content" class="report-content"></div>
+        </div>
+
+        <div id="decision-panel" class="card decision-card">
+          <h2 id="decision-title">Decyzja</h2>
+          <p id="decision-hint" class="decision-hint"></p>
+          <form id="decision-form">
+            <input type="number" id="decision-input" min="0" step="1" required>
+            <button type="submit" class="btn btn-primary">Potwierdź</button>
+          </form>
+          <p id="decision-error" class="error-msg" hidden></p>
+          <div id="buysell-toggle" class="buysell-toggle" hidden>
+            <button type="button" id="btn-skip-buy" class="btn btn-ghost">Kup 0 akrów</button>
+            <button type="button" id="btn-go-sell" class="btn btn-ghost">Chcę sprzedać ziemię</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="history-section">
+        <h2>Historia państwa</h2>
+        <div class="history-grid">
+          <div class="card chart-card">
+            <canvas id="history-chart"></canvas>
+          </div>
+          <div class="card table-card">
+            <div class="table-wrap">
+              <table id="history-table">
+                <thead>
+                  <tr>
+                    <th>Rok</th>
+                    <th>Ludność</th>
+                    <th>Ziarno</th>
+                    <th>Akry</th>
+                    <th>Plon/akr</th>
+                    <th>Szczury</th>
+                    <th>Głód</th>
+                    <th>Imigr.</th>
+                    <th>Zaraza</th>
+                  </tr>
+                </thead>
+                <tbody id="history-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- End -->
+    <section id="screen-end" class="screen" hidden>
+      <div id="end-card" class="card end-card">
+        <h2 id="end-title">Koniec kadencji</h2>
+        <p id="end-body"></p>
+        <p class="farewell">Do zobaczenia!</p>
+        <button id="btn-restart" class="btn btn-primary">Zagraj ponownie</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
